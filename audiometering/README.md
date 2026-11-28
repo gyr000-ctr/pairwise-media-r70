@@ -12,6 +12,25 @@ cd audiometering && python -m pytest tests -q
 
 初始 15 failed（实现前）。仅使用 Python 标准库。
 
+## 实现说明
+
+`audiometering.Metering(rate, hold, threshold=1.0, release=20.0)`
+
+- `peak(samples)`：`max(|x|)`，精确线性峰值。
+- `rms(samples)`：`sqrt(mean(x²))`，求和使用 `math.fsum`（正确舍入）。
+- `lufs(samples)`：`-0.691 + 10·log10(mean(x²))`（BS.1770 锚定常数，未做 K 加权）。
+- `process(samples)`：返回 `{"peak", "rms", "lufs", "hold"}`，其中 `hold`
+  为线性峰值保持值；保持时间按样本数推进（`hold·rate` 个样本），计时耗尽后
+  以 `release` dB/s 回落，输入不超过已保持峰值时单调不增。
+- `overload(samples=None)`：累计 `|x| > threshold` 的样本数（严格大于，
+  与超阈样本数精确一致）；传 `samples` 时只统计该序列。
+- `reset()`：清零过载计数与保持状态。
+- 错误：`MeteringError(ValueError)` 的子类，按原因可区分——
+  `InvalidRateError` / `InvalidHoldError` / `InvalidThresholdError` /
+  `InvalidReleaseError` / `EmptySamplesError` / `NonFiniteSampleError` /
+  `InvalidSampleError`。
+- 性能：所有逐样本运算走 C 层 `map`，100 万样本 `process` 约 50 ms。
+
 ## 字段
 
 - 所属领域：游戏、图形与多媒体
